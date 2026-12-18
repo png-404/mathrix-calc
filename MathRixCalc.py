@@ -200,6 +200,13 @@ def transpose(m):
     return [list(row) for row in zip(*m)]
 
 
+#Scalar
+def scalar_multiply(m, n):
+  """Multiplies every element in matrix m by scalar n."""
+  k = Fraction(str(n).strip())
+  return [[k * val for val in row] for row in m]
+
+
 def show_matrix(m, steps=""):
     """Draws a result matrix in the RESULT box."""
     for w in result_frame.winfo_children():
