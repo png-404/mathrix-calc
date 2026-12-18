@@ -218,6 +218,7 @@ def show_matrix(m, steps=""):
     steps_label.config(text=steps)
 
 #  CALCULATE (checks inputs only)
+#  CALCULATE
 def calculate():
     op, name = current["op"], current["which"]
     if op is None:
@@ -227,23 +228,25 @@ def calculate():
         if op in ONE_MATRIX:
             if op == "scalar":
                 check_inputs([[n_a if name == "A" else n_b]])
-            check_inputs(entries_a if name == "A" else entries_b)
-            chosen = f"{OPERATION_NAMES[op]} of Matrix {name}"
+            entries = entries_a if name == "A" else entries_b   # <-- this line was missing
+            check_inputs(entries)
+            m = read_matrix(entries)
+
             if op == "transpose":
-                m = read_matrix(entries)
                 show_matrix(transpose(m),
                             f"Transpose of Matrix {name}: rows become columns.")
+            elif op == "scalar":
+                n_entry = n_a if name == "A" else n_b
+                k = n_entry.get().strip()
+                show_matrix(scalar_multiply(m, k),
+                            f"Every entry of Matrix {name} was multiplied by {k}.")
+            else:
+                show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
         else:
             check_inputs(entries_a)
             check_inputs(entries_b)
-            chosen = OPERATION_NAMES[op]
+            show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
     except ValueError as err:
         show_message(str(err), True)
-
-
-tk.Button(root, text="CALCULATE", command=calculate, bg=BTN, fg=TEXT,
-          font=("Arial", 13, "bold"), relief="solid", cursor="hand2",
-          activebackground=BLUE, width=14).pack(pady=10)
-
 change_size()
 root.mainloop()
