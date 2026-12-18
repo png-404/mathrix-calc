@@ -190,6 +190,25 @@ for box, which in ((box_a, "A"), (box_b, "B")):
     for label in ("Transpose", "Inverse", "Determinant", "Scalar"):
         make_op_button(frame, label, label.lower(), which)
 
+def read_matrix(entries):
+    """Turns the Entry boxes into a list of rows of Fractions."""
+    return [[Fraction(e.get().strip()) for e in row] for row in entries]
+
+#Transpose
+def transpose(m):
+    """Swaps rows and columns."""
+    return [list(row) for row in zip(*m)]
+
+
+def show_matrix(m, steps=""):
+    """Draws a result matrix in the RESULT box."""
+    for w in result_frame.winfo_children():
+        w.destroy()
+    for r, row in enumerate(m):
+        for c, v in enumerate(row):
+            tk.Label(result_frame, text=str(v), font=("Arial", 13, "bold"),
+                     bg=BOX, fg=TEXT, width=5).grid(row=r, column=c, padx=2, pady=2)
+    steps_label.config(text=steps)
 
 #  CALCULATE (checks inputs only)
 def calculate():
