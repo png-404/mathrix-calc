@@ -1,7 +1,7 @@
 import tkinter as tk
 from tkinter import ttk
 from fractions import Fraction
-
+import numpy as np
 
 APP_NAME = "MathRix Calculator"
 DESCRIPTION = ("A matrix calculator that solves addition, subtraction, "
@@ -232,6 +232,14 @@ def show_matrix(m, steps=""):
                      bg=BOX, fg=TEXT, width=5).grid(row=r, column=c, padx=2, pady=2)
     steps_label.config(text=steps)
 
+def inverse(x):
+    if len(x) != len(x[0]):
+        raise ValueError("Matrix must be square!")
+
+    try:
+        return np.linalg.inv(x).tolist()
+    except np.linalg.LinAlgError:
+        raise ValueError("Matrix has no inverse!")
 
 #  CALCULATE
 def calculate():
@@ -248,6 +256,11 @@ def calculate():
 
             if op == "transpose":
                 m = read_matrix(entries)
+                show_matrix(transpose(m))
+            elif op == "inverse":
+                m = read_matrix(entries)
+                inv = inverse([[float(v) for v in row] for row in m])
+                show_matrix([[round(v, 4) for v in row] for row in inv])
             else:
                 show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
         else:
