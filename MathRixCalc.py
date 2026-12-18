@@ -329,9 +329,10 @@ def build_multiplication_solution(a, b, result):
             parts = [f"{term(a[i][k])}*{term(b[k][j])}" for k in range(n)]
             lines.append(f"  C[{i+1},{j+1}] = {' + '.join(parts)} = {fmt(result[i][j])}")
     lines.append("")
-    lines.append("Answer:")
-    for row in matrix_rows(result, "  "):
-        lines.append("Answer: " + row.strip())
+    rows = matrix_rows(result, "  ")
+    for idx, row in enumerate(rows):
+        prefix = "Answer: " if idx == 0 else "        "
+        lines.append(prefix + row.strip())
     return "\n".join(lines)
 
 
