@@ -229,7 +229,7 @@ def calculate():
                 check_inputs([[n_a if name == "A" else n_b]])
             check_inputs(entries_a if name == "A" else entries_b)
             chosen = f"{OPERATION_NAMES[op]} of Matrix {name}"
-           if op == "transpose":
+            if op == "transpose":
                 m = read_matrix(entries)
                 show_matrix(transpose(m),
                             f"Transpose of Matrix {name}: rows become columns.")
