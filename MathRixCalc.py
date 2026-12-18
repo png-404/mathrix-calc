@@ -248,8 +248,6 @@ def calculate():
 
             if op == "transpose":
                 m = read_matrix(entries)
-                show_matrix(transpose(m),
-                            f"Transpose of Matrix {name}: rows become columns.")
             else:
                 show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
         else:
