@@ -51,6 +51,7 @@ box_a, box_b, box_result = make_box("MATRIX A"), make_box("MATRIX B"), make_box(
 entries_a, entries_b = [], []
 current = {"op": None, "which": None}
 op_buttons = []
+last_solution = {"text": "", "window": None}
 
 #  SIZE DROPDOWN + NUMBER BOXES 
 size_a = ttk.Combobox(box_a, values=SIZES, state="readonly", width=8)
@@ -118,34 +119,291 @@ size_a.bind("<<ComboboxSelected>>", change_size)
 
 
 # ---------- RESULT BOX ----------
-result_frame = tk.Frame(box_result, bg=BOX)
-result_frame.pack(pady=10)
-steps_label = tk.Label(box_result, text="", font=("Arial", 10), bg=BOX,
-                       fg=TEXT, wraplength=260, justify="center")
+result_center = tk.Frame(box_result, bg=BOX)  # keeps the result in the middle
+result_center.place(relx=0.5, rely=0.5, anchor="center")  # dead center of the box
+result_frame = tk.Frame(result_center, bg=BOX)
+result_frame.pack()
+steps_label = tk.Label(
+    result_center,
+    text="",
+    font=("Arial", 10),
+    bg=BOX,
+    fg=TEXT,
+    wraplength=260,
+    justify="center",
+)
 steps_label.pack(pady=5)
+
+# "View Full Solution" button (stays hidden until an operation gives a solution)
+solution_btn = tk.Button(
+    result_center,
+    text="View Full Solution",
+    command=lambda: open_solution(),
+    bg=BTN,
+    fg=TEXT,
+    relief="solid",
+    font=("Arial", 9, "bold"),
+    cursor="hand2",
+    activebackground=BLUE,
+)
 
 
 def show_message(text, error=False, steps=""):
     """Clears the result box and shows a message (error color if error=True)."""
     for w in result_frame.winfo_children():
         w.destroy()
+    solution_btn.pack_forget()
     if text:
-        tk.Label(result_frame, text=text, font=("Arial", 13, "bold"), bg=BOX,
-                 fg=ERR if error else TEXT, wraplength=250).pack(pady=20)
+        tk.Label(
+            result_frame,
+            text=text,
+            font=("Arial", 13, "bold"),
+            bg=BOX,
+            fg=ERR,  # same color for answers and error messages
+            wraplength=250,
+        ).pack(pady=(0, 10) if steps else 0)
     steps_label.config(text=steps)
+    if steps:
+        steps_label.pack(pady=5)
+    else:
+        steps_label.pack_forget()  # an empty label would push the message up
+
+
+def show_result(text, note="", solution=""):
+    """Shows an answer in the RESULT box. Can be used by ANY operation.
+    text = the answer, note = small line under it, solution = full step-by-step
+    text. The View Full Solution button only appears if a solution is given."""
+    show_message(text, steps=note)
+    last_solution["text"] = solution
+    if solution:
+        solution_btn.pack(pady=(5, 0))
+
+
+# ------SOLUTION-------
+def open_solution():
+    """Opens a pop-up window with the full step-by-step solution of the current answer."""
+    old = last_solution["window"]
+    if old is not None and old.winfo_exists():
+        old.destroy()
+    win = tk.Toplevel(root)
+    last_solution["window"] = win
+    win.title(f"{APP_NAME} - Full Solution")
+    win.geometry("720x600")
+    win.configure(bg=BG)
+    win.transient(root)
+
+    tk.Label(
+        win, text="FULL SOLUTION", font=("Arial", 14, "bold"), bg=BG, fg=DARK
+    ).pack(pady=(10, 5))
+
+    box = tk.Frame(
+        win, bg=BOX, highlightbackground=TEXT, highlightthickness=2
+    )
+    box.pack(fill="both", expand=True, padx=15, pady=5)
+    y_scroll = tk.Scrollbar(box, orient="vertical")
+    x_scroll = tk.Scrollbar(box, orient="horizontal")
+    text = tk.Text(
+        box,
+        font=("Courier New", 11),
+        bg=BOX,
+        fg=TEXT,
+        wrap="none",
+        relief="flat",
+        padx=10,
+        pady=10,
+        yscrollcommand=y_scroll.set,
+        xscrollcommand=x_scroll.set,
+    )
+    y_scroll.config(command=text.yview)
+    x_scroll.config(command=text.xview)
+    y_scroll.pack(side="right", fill="y")
+    x_scroll.pack(side="bottom", fill="x")
+    text.pack(side="left", fill="both", expand=True)
+    text.insert("1.0", last_solution["text"])
+    text.tag_configure("answer", font=("Courier New", 11, "bold"))
+    for number, line in enumerate(last_solution["text"].split("\n"), start=1):
+        if line.startswith("Answer:"):
+            text.tag_add("answer", f"{number}.0", f"{number}.end")
+    text.config(state="disabled")
+
+    tk.Button(
+        win,
+        text="CLOSE",
+        command=win.destroy,
+        bg=BTN,
+        fg=TEXT,
+        font=("Arial", 13, "bold"),
+        relief="solid",
+        cursor="hand2",
+        activebackground=BLUE,
+        width=14,
+    ).pack(pady=10)
 
 
 def check_inputs(entries):
     """Makes sure every box is filled with a valid number. Shows a friendly error if not."""
+    matrix = []
     for row in entries:
+        parsed_row = []
         for e in row:
             text = e.get().strip()
             if text == "":
                 raise ValueError("Oops laman muna bago calculate")
             try:
-                Fraction(text)
+                parsed_row.append(Fraction(text))
             except (ValueError, ZeroDivisionError):
                 raise ValueError("Oops! Number lang po ")
+        matrix.append(parsed_row)
+    return matrix
+
+
+# --------SHARED HELPERS----
+def fmt(value):
+    """Short text for a Fraction used inside the solution (5 or 1/2)."""
+    if value.denominator == 1:
+        return str(value.numerator)
+    return f"{value.numerator}/{value.denominator}"
+
+
+def term(value):
+    """Same as fmt, but puts negative numbers in parentheses."""
+    return f"({fmt(value)})" if value < 0 else fmt(value)
+
+
+def matrix_rows(matrix, pad):
+    """Returns the lines that draw a matrix, with the columns lined up."""
+    width = max(len(fmt(v)) for row in matrix for v in row)
+    return [
+        pad + "| " + "  ".join(fmt(v).rjust(width) for v in row) + " |"
+        for row in matrix
+    ]
+
+
+def display_matrix(matrix, steps=""):
+    """Renders the resulting matrix inside result_frame."""
+    for w in result_frame.winfo_children():
+        w.destroy()
+    grid = tk.Frame(result_frame, bg=BOX)
+    grid.pack(pady=15)
+    for r, row in enumerate(matrix):
+        for c, val in enumerate(row):
+            tk.Label(grid, text=fmt(val), width=6, font=("Arial", 12, "bold"),
+                     bg=BTN, fg=TEXT, relief="solid", bd=1).grid(
+                row=r, column=c, padx=4, pady=4, ipady=4
+            )
+    steps_label.config(text=steps)
+    solution_btn.pack_forget()
+    steps_label.pack_forget()
+    if steps:
+        steps_label.pack(pady=5)  # re-pack so the note shows above the button
+
+
+# -----ADDITION AND SUBTRACTION-----
+def add(x, y):
+    """Adds matrix x and matrix y."""
+    n = len(x)
+    return [[x[i][j] + y[i][j] for j in range(n)] for i in range(n)]
+
+
+def subtract(x, y):
+    """Subtracts matrix y from matrix x."""
+    n = len(x)
+    return [[x[i][j] - y[i][j] for j in range(n)] for i in range(n)]
+
+
+def build_add_sub_solution(a, b, result, op):
+    """Builds the step-by-step solution text for A + B or A - B."""
+    n = len(a)
+    sign = "+" if op == "add" else "-"
+    word = "Add" if op == "add" else "Subtract"
+    lines = [
+        f"Operation: {OPERATION_NAMES[op]} ({n}x{n})",
+        "",
+        "Matrix A:",
+        *matrix_rows(a, "  "),
+        "",
+        "Matrix B:",
+        *matrix_rows(b, "  "),
+        "",
+        f"Rule: {word.lower()} the elements that are in the same position.",
+        "",
+        "Steps:",
+    ]
+    for i in range(n):
+        for j in range(n):
+            lines.append(
+                f"  C[{i+1},{j+1}] = {term(a[i][j])} {sign} {term(b[i][j])}"
+                f" = {fmt(result[i][j])}"
+            )
+    lines.append("")
+    for row in matrix_rows(result, "  "):
+        lines.append("Answer: " + row.strip())
+    return "\n".join(lines)
+
+
+def show_add_subtract(op):
+    """Calculates A + B or A - B, displays it in RESULT, and prepares the Full Solution."""
+    a = check_inputs(entries_a)
+    b = check_inputs(entries_b)
+    result = add(a, b) if op == "add" else subtract(a, b)
+    n = len(a)
+    note = f"{OPERATION_NAMES[op]} ({n}x{n})"
+    display_matrix(result, note)
+    last_solution["text"] = build_add_sub_solution(a, b, result, op)
+    solution_btn.config(state="normal")
+    solution_btn.pack(pady=(5, 0))
+
+
+# -----MULTIPLICATION-----
+def multiply_matrices(a, b):
+    """Computes A x B for n x n matrices."""
+    n = len(a)
+    result = [[Fraction(0) for _ in range(n)] for _ in range(n)]
+    for i in range(n):
+        for j in range(n):
+            total = Fraction(0)
+            for k in range(n):
+                total += a[i][k] * b[k][j]
+            result[i][j] = total
+    return result
+
+
+def build_multiplication_solution(a, b, result):
+    """Builds the step-by-step solution text for A x B."""
+    n = len(a)
+    lines = [
+        f"Operation: {OPERATION_NAMES['multiply']} ({n}x{n})",
+        "",
+        "Matrix A:",
+        *matrix_rows(a, "  "),
+        "",
+        "Matrix B:",
+        *matrix_rows(b, "  "),
+        "",
+        "Steps:",
+    ]
+    for i in range(n):
+        for j in range(n):
+            parts = [f"{term(a[i][k])}*{term(b[k][j])}" for k in range(n)]
+            lines.append(f"  C[{i+1},{j+1}] = {' + '.join(parts)} = {fmt(result[i][j])}")
+    lines.append("")
+    lines.append("Answer:")
+    for row in matrix_rows(result, "  "):
+        lines.append("Answer: " + row.strip())
+    return "\n".join(lines)
+
+
+def show_multiplication():
+    """Calculates A x B, displays it in RESULT, and prepares the Full Solution."""
+    a = check_inputs(entries_a)
+    b = check_inputs(entries_b)
+    result = multiply_matrices(a, b)
+    n = len(a)
+    note = f"Multiplication of Matrix A and Matrix B ({n}x{n})"
+    display_matrix(result, note)
+    last_solution["text"] = build_multiplication_solution(a, b, result)
+    solution_btn.config(state="normal")
+    solution_btn.pack(pady=(5, 0))
 
 
 # ---------- OPERATION BUTTONS ----------
@@ -187,50 +445,8 @@ for label, op in (("Addition", "add"), ("Subtraction", "subtract"),
 for box, which in ((box_a, "A"), (box_b, "B")):
     frame = tk.Frame(box, bg=BOX)
     frame.pack(side="bottom", pady=10)
-    for i, label in enumerate(("Transpose", "Inverse", "Determinant", "Scalar")):
-        btn = tk.Button(
-            frame,
-            text=label,
-            bg=BTN,
-            fg=TEXT,
-            relief="solid",
-            font=("Arial", 9, "bold"),
-            cursor="hand2",
-            activebackground=BLUE,
-            width=11,
-        )
-        btn.config(command=lambda op=label.lower(), w=which, b=btn: select_op(op, w, b))
-        btn.grid(row=i // 2, column=i % 2, padx=3, pady=3)
-        op_buttons.append(btn)
-
-
-def read_matrix(entries):
-    """Turns the Entry boxes into a list of rows of Fractions."""
-    return [[Fraction(e.get().strip()) for e in row] for row in entries]
-
-
-# Transpose
-def transpose(m):
-    """Swaps rows and columns."""
-    return [list(row) for row in zip(*m)]
-
-
-# Scalar
-def scalar_multiply(m, n):
-    """Multiplies every element in matrix m by scalar n."""
-    k = Fraction(str(n).strip())
-    return [[k * val for val in row] for row in m]
-
-
-def show_matrix(m, steps=""):
-    """Draws a result matrix in the RESULT box."""
-    for w in result_frame.winfo_children():
-        w.destroy()
-    for r, row in enumerate(m):
-        for c, v in enumerate(row):
-            tk.Label(result_frame, text=str(v), font=("Arial", 13, "bold"),
-                     bg=BOX, fg=TEXT, width=5).grid(row=r, column=c, padx=2, pady=2)
-    steps_label.config(text=steps)
+    for label in ("Transpose", "Inverse", "Determinant", "Scalar"):
+        make_op_button(frame, label, label.lower(), which)
 
 
 #  CALCULATE
@@ -240,29 +456,59 @@ def calculate():
         show_message("Please choose an operation first!", True)
         return
     try:
-        if op in ONE_MATRIX:
+        if op in ("add", "subtract"):
+            show_add_subtract(op)
+        elif op == "multiply":
+            show_multiplication()
+        elif op in ONE_MATRIX:
             if op == "scalar":
                 check_inputs([[n_a if name == "A" else n_b]])
-            entries = entries_a if name == "A" else entries_b
-            check_inputs(entries)
-
-            if op == "transpose":
-                m = read_matrix(entries)
-            else:
-                show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
-        else:
-            check_inputs(entries_a)
-            check_inputs(entries_b)
-            show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
+            check_inputs(entries_a if name == "A" else entries_b)
+            chosen = f"{OPERATION_NAMES[op]} of Matrix {name}"
     except ValueError as err:
         show_message(str(err), True)
-    except Exception as err:
-        show_message(f"Error: {err}", True)
 
 
-tk.Button(root, text="CALCULATE", command=calculate, bg=BTN, fg=TEXT,
-          font=("Arial", 13, "bold"), relief="solid", cursor="hand2",
-          activebackground=BLUE, width=14).pack(pady=10)
+# CLEAR FIELDS (empties the number boxes and the RESULT box)
+def clear_fields():
+    """Erases every number box, the scalar boxes, and the result."""
+    for entries in (entries_a, entries_b):
+        for row in entries:
+            for e in row:
+                e.config(state="normal")  # a grayed-out box can't be erased
+                e.delete(0, "end")
+    n_a.delete(0, "end")
+    n_b.delete(0, "end")
+    update_enabled()  # gray out the unused matrix again
+    show_message("")
+
+
+action_bar = tk.Frame(root, bg=BG)
+action_bar.pack(pady=10)
+tk.Button(
+    action_bar,
+    text="CALCULATE",
+    command=calculate,
+    bg=BTN,
+    fg=TEXT,
+    font=("Arial", 13, "bold"),
+    relief="solid",
+    cursor="hand2",
+    activebackground=BLUE,
+    width=14,
+).pack(side="left", padx=5)
+tk.Button(
+    action_bar,
+    text="CLEAR",
+    command=clear_fields,
+    bg=BTN,
+    fg=TEXT,
+    font=("Arial", 13, "bold"),
+    relief="solid",
+    cursor="hand2",
+    activebackground=BLUE,
+    width=14,
+).pack(side="left", padx=5)
 
 change_size()
 root.mainloop()
