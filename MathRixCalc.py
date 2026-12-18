@@ -243,19 +243,23 @@ def calculate():
         if op in ONE_MATRIX:
             if op == "scalar":
                 check_inputs([[n_a if name == "A" else n_b]])
-            check_inputs(entries_a if name == "A" else entries_b)
-            chosen = f"{OPERATION_NAMES[op]} of Matrix {name}"
-            if op == "scalar":
-                n_entry = n_a if name == "A" else n_b
-                entries = entries_a if name == "A" else entries_b
-                result = scalar_multiply(read_matrix(entries), n_entry.get())
-                show_matrix(result, steps=f"{chosen} (n = {n_entry.get().strip()})")
+            entries = entries_a if name == "A" else entries_b
+            check_inputs(entries)
+
+            if op == "transpose":
+                m = read_matrix(entries)
+                show_matrix(transpose(m),
+                            f"Transpose of Matrix {name}: rows become columns.")
+            else:
+                show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
         else:
             check_inputs(entries_a)
             check_inputs(entries_b)
-            chosen = OPERATION_NAMES[op]
+            show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
     except ValueError as err:
         show_message(str(err), True)
+    except Exception as err:
+        show_message(f"Error: {err}", True)
 
 
 tk.Button(root, text="CALCULATE", command=calculate, bg=BTN, fg=TEXT,
