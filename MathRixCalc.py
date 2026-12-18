@@ -155,7 +155,7 @@ def update_n_boxes():
         if current["op"] == "scalar" and current["which"] == name:
             frame.pack(side="left", padx=(0, 8), before=grid)
         else:
-            frame.pack_forget() 
+            frame.pack_forget()
 
 
 def select_op(op, which, button):
@@ -187,24 +187,39 @@ for label, op in (("Addition", "add"), ("Subtraction", "subtract"),
 for box, which in ((box_a, "A"), (box_b, "B")):
     frame = tk.Frame(box, bg=BOX)
     frame.pack(side="bottom", pady=10)
-    for label in ("Transpose", "Inverse", "Determinant", "Scalar"):
-        make_op_button(frame, label, label.lower(), which)
+    for i, label in enumerate(("Transpose", "Inverse", "Determinant", "Scalar")):
+        btn = tk.Button(
+            frame,
+            text=label,
+            bg=BTN,
+            fg=TEXT,
+            relief="solid",
+            font=("Arial", 9, "bold"),
+            cursor="hand2",
+            activebackground=BLUE,
+            width=11,
+        )
+        btn.config(command=lambda op=label.lower(), w=which, b=btn: select_op(op, w, b))
+        btn.grid(row=i // 2, column=i % 2, padx=3, pady=3)
+        op_buttons.append(btn)
+
 
 def read_matrix(entries):
     """Turns the Entry boxes into a list of rows of Fractions."""
     return [[Fraction(e.get().strip()) for e in row] for row in entries]
 
-#Transpose
+
+# Transpose
 def transpose(m):
     """Swaps rows and columns."""
     return [list(row) for row in zip(*m)]
 
 
-#Scalar
+# Scalar
 def scalar_multiply(m, n):
-  """Multiplies every element in matrix m by scalar n."""
-  k = Fraction(str(n).strip())
-  return [[k * val for val in row] for row in m]
+    """Multiplies every element in matrix m by scalar n."""
+    k = Fraction(str(n).strip())
+    return [[k * val for val in row] for row in m]
 
 
 def show_matrix(m, steps=""):
@@ -217,7 +232,7 @@ def show_matrix(m, steps=""):
                      bg=BOX, fg=TEXT, width=5).grid(row=r, column=c, padx=2, pady=2)
     steps_label.config(text=steps)
 
-#  CALCULATE (checks inputs only)
+
 #  CALCULATE
 def calculate():
     op, name = current["op"], current["which"]
@@ -228,25 +243,24 @@ def calculate():
         if op in ONE_MATRIX:
             if op == "scalar":
                 check_inputs([[n_a if name == "A" else n_b]])
-            entries = entries_a if name == "A" else entries_b   # <-- this line was missing
-            check_inputs(entries)
-            m = read_matrix(entries)
-
-            if op == "transpose":
-                show_matrix(transpose(m),
-                            f"Transpose of Matrix {name}: rows become columns.")
-            elif op == "scalar":
+            check_inputs(entries_a if name == "A" else entries_b)
+            chosen = f"{OPERATION_NAMES[op]} of Matrix {name}"
+            if op == "scalar":
                 n_entry = n_a if name == "A" else n_b
-                k = n_entry.get().strip()
-                show_matrix(scalar_multiply(m, k),
-                            f"Every entry of Matrix {name} was multiplied by {k}.")
-            else:
-                show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
+                entries = entries_a if name == "A" else entries_b
+                result = scalar_multiply(read_matrix(entries), n_entry.get())
+                show_matrix(result, steps=f"{chosen} (n = {n_entry.get().strip()})")
         else:
             check_inputs(entries_a)
             check_inputs(entries_b)
-            show_message(f"{OPERATION_NAMES[op]} is not built yet.", True)
+            chosen = OPERATION_NAMES[op]
     except ValueError as err:
         show_message(str(err), True)
+
+
+tk.Button(root, text="CALCULATE", command=calculate, bg=BTN, fg=TEXT,
+          font=("Arial", 13, "bold"), relief="solid", cursor="hand2",
+          activebackground=BLUE, width=14).pack(pady=10)
+
 change_size()
 root.mainloop()
