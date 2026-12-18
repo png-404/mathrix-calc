@@ -404,12 +404,10 @@ def calculate():
                 check_inputs([[n_a if name == "A" else n_b]])
             check_inputs(entries_a if name == "A" else entries_b)
             chosen = f"{OPERATION_NAMES[op]} of Matrix {name}"
-            show_message(f"{chosen} is not implemented yet.", True)
         else:
             check_inputs(entries_a)
             check_inputs(entries_b)
             chosen = OPERATION_NAMES[op]
-            show_message(f"{chosen} is not implemented yet.", True)
     except ValueError as err:
         solution_btn.config(state="disabled")
         show_message(str(err), True)
